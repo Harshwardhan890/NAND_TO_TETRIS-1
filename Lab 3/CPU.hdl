@@ -1,0 +1,61 @@
+// Lab 3 - Hack CPU Implementation
+// Name: Harshwardhan | Roll No: 2501730330
+
+CHIP CPU {
+
+    IN  inM[16],         // M value input  (M = contents of RAM[A])
+        instruction[16], // Instruction for execution
+        reset;           // Signals whether to re-start the current
+                         // program (reset==1) or continue executing
+                         // the current program (reset==0).
+
+    OUT outM[16],        // M value output
+        writeM,          // Write to M?
+        addressM[15],    // Address in data memory (of M)
+        pc[15];          // address of next instruction
+
+    PARTS:
+    // Decode instruction type (0 = A-instruction, 1 = C-instruction)
+    Not(in=instruction[15], out=isA);
+
+    // Mux16 feeding A-register: instruction for A-instr, aluOut for C-instr
+    Mux16(a=instruction, b=aluOut, sel=instruction[15], out=inA);
+
+    // Load A if A-instruction OR (C-instruction and d1=instruction[5] is 1)
+    And(a=instruction[15], b=instruction[5], out=cLoadA);
+    Or(a=isA, b=cLoadA, out=loadA);
+    ARegister(in=inA, load=loadA, out=regA, out[0..14]=addressM);
+
+    // Select A or M for ALU y-input based on 'a' bit (instruction[12])
+    Mux16(a=regA, b=inM, sel=instruction[12], out=aluY);
+
+    // Load D register if C-instruction and d2=instruction[4] is 1
+    And(a=instruction[15], b=instruction[4], out=loadD);
+    DRegister(in=aluOut, load=loadD, out=regD);
+
+    // ALU computation using c1..c6 (instruction[11..6])
+    ALU(x=regD, y=aluY,
+        zx=instruction[11], nx=instruction[10],
+        zy=instruction[9],  ny=instruction[8],
+        f=instruction[7],   no=instruction[6],
+        out=aluOut, out=outM,
+        zr=zr, ng=ng);
+
+    // Write to Memory if C-instruction and d3=instruction[3] is 1
+    And(a=instruction[15], b=instruction[3], out=writeM);
+
+    // Jump condition logic using zr, ng and j1..j3 (instruction[2..0])
+    Or(a=zr, b=ng, out=zrOrNg);
+    Not(in=zrOrNg, out=pos);
+
+    And(a=instruction[2], b=ng, out=jlt);
+    And(a=instruction[1], b=zr, out=jeq);
+    And(a=instruction[0], b=pos, out=jgt);
+
+    Or(a=jlt, b=jeq, out=jle);
+    Or(a=jle, b=jgt, out=jmpCond);
+    And(a=instruction[15], b=jmpCond, out=pcLoad);
+    Not(in=pcLoad, out=pcInc);
+
+    PC(in=regA, load=pcLoad, inc=pcInc, reset=reset, out[0..14]=pc);
+}
