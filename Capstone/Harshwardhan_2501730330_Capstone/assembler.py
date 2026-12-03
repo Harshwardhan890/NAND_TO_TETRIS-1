@@ -35,10 +35,9 @@ jump_dict = {
 }
 
 if len(sys.argv) < 2:
-    print("Give asm file name")
-    sys.exit()
-
-fname = sys.argv[1]
+    fname = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Box.asm")
+else:
+    fname = sys.argv[1]
 f = open(fname, "r")
 raw_lines = f.readlines()
 f.close()
